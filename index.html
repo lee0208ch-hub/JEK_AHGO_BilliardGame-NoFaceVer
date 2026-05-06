@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>당구</title>
+
+    <style>
+
+        body {
+
+            margin: 0;
+
+            padding: 20px;
+
+            background-color: #1a1a1a;
+
+            color: #fff;
+
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+
+            display: flex;
+
+            flex-direction: column;
+
+            align-items: center;
+
+            user-select: none;
+
+            overflow-x: hidden;
+
+        }
+
+
+
+        h1 { margin-top: 0; color: #ffeb3b; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+
+
+
+        #game-container {
+
+            display: flex;
+
+            gap: 20px;
+
+            max-width: 1400px;
+
+            width: 100%;
+
+            flex-wrap: wrap;
+
+            justify-content: center;
+
+        }
+
+
+
+        #poolTable {
+
+            background-color: #27ae60;
+
+            border: 25px solid #8e44ad;
+
+            border-radius: 10px;
+
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5), 10px 10px 30px rgba(0,0,0,0.7);
+
+            cursor: crosshair;
+
+            max-width: 100%;
+
+            touch-action: none; /* 모바일 드래그 방지 */
+
+        }
+
+
+
+        #ui-panel {
+
+            flex: 1;
+
+            min-width: 300px;
+
+            max-width: 350px;
+
+            background-color: #2c3e50;
+
+            padding: 20px;
+
+            border-radius: 10px;
+
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 15px;
+
+        }
+
+
+
+        .panel-section {
+
+            background: #34495e;
+
+            padding: 15px;
+
+            border-radius: 8px;
+
+        }
+
+
+
+        .score-board {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            font-size: 24px;
+
+            font-weight: bold;
+
+        }
+
+        
+
+        .score-p1 { color: #fff; text-shadow: 1px 1px 2px #000; }
+
+        .score-p2 { color: #f1c40f; text-shadow: 1px 1px 2px #000; }
+
+        .active-turn { box-shadow: 0 4px 0 #e74c3c; padding-bottom: 5px; }
+
+
+
+        /* 스핀(당점) 라디오 버튼 스타일 */
+
+        .spin-options {
+
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 10px;
+
+        }
+
+        .spin-btn {
+
+            background: #2c3e50; border: 2px solid #7f8c8d; color: white;
+
+            padding: 10px; border-radius: 5px; cursor: pointer;
+
+            font-weight: bold; text-align: center; transition: 0.2s;
+
+        }
+
+        .spin-btn.active {
+
+            background: #e74c3c; border-color: #c0392b;
+
+            box-shadow: 0 0 10px #e74c3c;
+
+        }
+
+
+
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+
+        input[type="range"] { width: 100%; cursor: pointer; }
+
+        
+
+        .instructions {
+
+            font-size: 13px;
+
+            color: #bdc3c7;
+
+            line-height: 1.6;
+
+        }
+
+
+
+        #turn-msg {
+
+            text-align: center; font-size: 20px; font-weight: bold; color: #e74c3c;
+
+            min-height: 25px;
+
+        }
+
+        #message-overlay {
+
+            position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+
+            font-size: 40px; font-weight: bold; color: #fff; text-shadow: 0 0 20px #e74c3c;
+
+            pointer-events: none; opacity: 0; transition: opacity 0.5s; z-index: 10;
+
+        }
+
+        @keyframes scoreDown { 0%,100%{transform:scale(1)} 40%{transform:scale(1.7);color:#e74c3c} }
+        .score-anim { animation: scoreDown 0.5s ease-out; }
+
+        #chalk-btn {
+            width:100%; padding:10px; font-size:14px; font-weight:bold;
+            border-radius:6px; border:none; cursor:pointer; transition:0.2s;
+            background:#555; color:#aaa;
+        }
+        #chalk-btn.available { background:#8e44ad; color:#fff; box-shadow:0 0 12px #8e44ad; animation:chalkPulse 1s infinite; cursor:pointer; }
+        #chalk-btn.chalked   { background:#2ecc71; color:#fff; box-shadow:0 0 12px #2ecc71; }
+        @keyframes chalkPulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
+
+        #roulette-overlay {
+            display:none; position:fixed; inset:0;
+            background:rgba(0,0,0,0.85); z-index:200;
+            flex-direction:column; align-items:center; justify-content:center; gap:18px;
+        }
+        #roulette-overlay h2 { color:#ffeb3b; font-size:26px; margin:0; }
+        #roulette-canvas { border-radius:50%; box-shadow:0 0 30px rgba(255,255,255,0.5); }
+        #roulette-result { font-size:38px; font-weight:bold; min-height:48px; text-shadow:0 0 20px currentColor; }
+
+    </style>
+
+</head>
+
+<body>
+
+
+
+    <h1>당구</h1>
+
+    <div id="message-overlay">당구대가 찢어졌습니다!</div>
+
+    <div id="start-modal">
+        <h2>🎱 당구 시작</h2>
+        <div class="modal-row"><label>P1 (흰공) 점수</label><input type="number" id="p1-start" value="30" min="1" max="200"></div>
+        <div class="modal-row"><label>P2 (노란공) 점수</label><input type="number" id="p2-start" value="20" min="1" max="200"></div>
+        <button id="start-btn">게임 시작</button>
+    </div>
+
+    
+
+    <div id="game-container">
+
+        <!-- 당구대 크기를 훨씬 키움 -->
+
+        <canvas id="poolTable" width="1000" height="500"></canvas>
+
+
+
+        <div id="ui-panel">
+
+            <div id="turn-msg">Player 1 (흰공) 턴!</div>
+
+
+
+            <div class="panel-section score-board">
+
+                <div id="score1" class="score-p1 active-turn">P1: -</div>
+
+                <div id="score2" class="score-p2">P2: -</div>
+
+            </div>
+
+
+
+            <div class="panel-section">
+
+                <label>병맛 마구 선택</label>
+
+                <div class="spin-options">
+
+                    <div class="spin-btn active" data-spin="0" id="spin-normal">정타 (일반 타격)</div>
+
+                    <div class="spin-btn" data-spin="1" id="spin-push">폭주 밀어치기 (불꽃)</div>
+
+                    <div class="spin-btn" data-spin="-1" id="spin-pull">파멸 끌어치기 (타이어자국)</div>
+
+                </div>
+
+            </div>
+
+
+
+            <div class="panel-section">
+
+                <label>Z축 (찍어치기 / 로빙샷 각도: <span id="z-val">0</span>도)</label>
+
+                <input type="range" id="z-angle" min="0" max="80" value="0">
+
+                <p style="text-align:center; margin: 5px 0 0 0; font-size:11px; color:#bdc3c7;">높을수록 공이 뜨며, 강하게 치면 바닥이 뚫립니다!</p>
+
+            </div>
+
+
+
+            <div class="panel-section">
+                <div style="font-size:12px;color:#bdc3c7;margin-bottom:6px;">3턴마다 초크 충전 · 바르면 주변 공 자석처럼 당김</div>
+                <button id="chalk-btn" disabled>초크 잠금 🔒 (3턴 후 충전)</button>
+            </div>
+
+            <div class="instructions">
+
+                <strong>[ 조작법 ]</strong><br>
+
+                1. 캔버스 클릭 후 당기면 발사!<br>
+
+                2. 혀가 길어질수록 파워 상승<br>
+
+                3. Z축↑ + 강타 = 당구대 구멍 생성<br>
+
+                4. 로빙샷으로 공 맞추면 산란!
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="roulette-overlay">
+        <h2>🎰 구멍 룰렛!</h2>
+        <canvas id="roulette-canvas" width="260" height="260"></canvas>
+        <div id="roulette-result"></div>
+    </div>
+
+
+
+<script>
+
+    const canvas = document.getElementById('poolTable');
+
+    const ctx = canvas.getContext('2d');
+
+    
+
+    // 1. 공 크기 대폭 상향, 파워 한계치 상향
+
+    const BALL_RADIUS = 22;
+
+    const FRICTION = 0.985; 
+
+    const GRAVITY = 0.8;
+
+    const BOUNCE = 0.6;
+
+    const MAX_POWER = 45; 
+
+    
+
+    let turn = 1;
+    let scores = {1: 30, 2: 20};
+    let startScores = {1: 30, 2: 20};
+    let state = 'WAITING';
+    let hitTargets = new Set();
+
+    // 초크
+    let chalkTurnsLeft = 3;
+    let chalkAvailable = false;
+    let chalkActive = false;
+
+    let ballsToRemove = [];
+    let ballsToAdd = [];
+    let pendingRespawn = [];
+
+    // 로빙샷 산란
+    let splitGroupCounter = 0;
+
+    
+
+    let balls = [];
+
+    let tears = []; 
+
+    let particles = []; 
+
+    let skidMarks = []; 
+
+    
+
+    // 2. 새로 올려주신 누끼 이미지 파일 그대로 적용! (클리핑 없음)
+
+    let customFaceImg = new Image();
+
+    customFaceImg.src = 'face.png';
+
+
+
+    let aimData = { isAiming: false, mouseX: 0, mouseY: 0, power: 0, angle: 0 };
+
+    let selectedSpin = 0; 
+
+    let zAngle = 0;
+
+    let shakeAmount = 0; // 화면 흔들림 수치
+
+
+
+    // --- 효과음 (웹 브라우저 내장 오디오 합성기) ---
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    
+
+    function playHitSound() {
+
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+
+        const gain = audioCtx.createGain();
+
+        osc.connect(gain); gain.connect(audioCtx.destination);
+
+        osc.type = 'triangle';
+
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+
+        gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+        osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+
+    }
+
+
+
+    function playMagicSound(type) {
+
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+
+        const gain = audioCtx.createGain();
+
+        osc.connect(gain); gain.connect(audioCtx.destination);
+
+        
+
+        if (type === 1) { // 폭주 밀어치기 (폭발음 콰광)
+
+            osc.type = 'square';
+
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+
+            osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.5);
+
+            gain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+        } else { // 파멸 끌어치기 (타이어 마찰음 끼이익)
+
+            osc.type = 'sawtooth';
+
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+
+            osc.frequency.linearRampToValueAtTime(1500, audioCtx.currentTime + 0.4);
+
+            gain.gain.setValueAtTime(0.8, audioCtx.currentTime);
+
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+
+        }
+
+        osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+
+    }
+
+
+
+    // UI 스핀 버튼 이벤트
+
+    document.querySelectorAll('.spin-btn').forEach(btn => {
+
+        btn.addEventListener('click', (e) => {
+
+            document.querySelectorAll('.spin-btn').forEach(b => b.classList.remove('active'));
+
+            e.target.classList.add('active');
+
+            selectedSpin = parseInt(e.target.getAttribute('data-spin'));
+
+        });
+
+    });
+
+
+
+    const zAngleSlider = document.getElementById('z-angle');
+
+    zAngleSlider.addEventListener('input', (e) => {
+
+        zAngle = parseInt(e.target.value);
+
+        document.getElementById('z-val').innerText = zAngle;
+
+    });
+
+
+
+    class Ball {
+
+        constructor(x, y, color, type) {
+
+            this.x = x; this.y = y; this.z = 0;
+
+            this.vx = 0; this.vy = 0; this.vz = 0;
+
+            this.color = color;
+
+            this.type = type;
+
+            this.radius = BALL_RADIUS;
+
+            this.spinType = 0;
+
+            this.hasCollided = false;
+
+            this.isMagicActive = false;
+
+            this.wasLobbed = false;   // 로빙샷 여부
+
+            this.isSplit = false;     // 산란된 공
+            this.splitGroup = -1;     // 같은 그룹끼리 합침
+            this.splitTotal = 1;      // 그룹 내 총 공 수
+
+        }
+
+
+
+        draw() {
+
+            // 그림자
+
+            ctx.save();
+
+            let shadowScale = Math.max(0.1, 1 - (this.z / 100));
+
+            ctx.globalAlpha = shadowScale * 0.5;
+
+            ctx.fillStyle = '#000';
+
+            ctx.beginPath();
+
+            ctx.arc(this.x, this.y, this.radius * shadowScale, 0, Math.PI * 2);
+
+            ctx.fill();
+
+            ctx.restore();
+
+
+
+            // 공 (Z축에 따라 크기 커짐)
+
+            ctx.save();
+
+            let visualRadius = this.radius * (1 + (this.z / 150));
+
+            let drawY = this.y - this.z;
+
+
+
+            // 그라데이션 입체감
+
+            let grad = ctx.createRadialGradient(this.x - visualRadius*0.3, drawY - visualRadius*0.3, visualRadius*0.1, this.x, drawY, visualRadius);
+
+            grad.addColorStop(0, '#fff');
+
+            grad.addColorStop(0.3, this.color);
+
+            grad.addColorStop(1, '#2c3e50');
+
+
+
+            ctx.fillStyle = grad;
+
+            ctx.beginPath();
+
+            ctx.arc(this.x, drawY, visualRadius, 0, Math.PI * 2);
+
+            ctx.fill();
+
+
+
+            // 공 테두리
+
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+
+            ctx.lineWidth = 1;
+
+            ctx.stroke();
+
+            ctx.restore();
+
+        }
+
+    }
+
+
+
+    function initGame() {
+
+        // 커진 당구대에 맞게 공 위치 세팅
+
+        balls = [
+
+            new Ball(250, 250, '#ffffff', 'white'),
+
+            new Ball(750, 250, '#f1c40f', 'yellow'),
+
+            (() => { let b = new Ball(750, 180, '#e74c3c', 'red'); b.radius = BALL_RADIUS * 3; return b; })(),
+
+            (() => { let b = new Ball(750, 320, '#e74c3c', 'red'); b.radius = BALL_RADIUS * 3; return b; })()
+
+        ];
+
+        tears = [];
+
+        particles = [];
+
+        skidMarks = [];
+
+        ballsToRemove = []; ballsToAdd = [];
+
+        chalkTurnsLeft = 3; chalkAvailable = false; chalkActive = false;
+
+        updateChalkUI();
+
+        updateUI();
+
+    }
+
+
+
+    function drawTears() {
+
+        tears.forEach(tear => {
+
+            ctx.save();
+
+            ctx.fillStyle = '#111';
+
+            ctx.beginPath();
+
+            for(let i=0; i<10; i++) {
+
+                let angle = (i / 10) * Math.PI * 2;
+
+                let r = tear.radius * (i % 2 === 0 ? 1 : 0.5);
+
+                ctx.lineTo(tear.x + Math.cos(angle)*r, tear.y + Math.sin(angle)*r);
+
+            }
+
+            ctx.closePath();
+
+            ctx.fill();
+
+            ctx.strokeStyle = '#000';
+
+            ctx.lineWidth = 3;
+
+            ctx.stroke();
+
+            ctx.restore();
+
+        });
+
+    }
+
+
+
+    function spawnParticles(x, y, vx, vy, color) {
+
+        for(let i=0; i<20; i++) { // 파티클 개수 대폭 증가
+
+            particles.push({
+
+                x: x, y: y,
+
+                vx: -vx * 0.5 + (Math.random()-0.5)*25, // 더 넓고 강하게 퍼짐
+
+                vy: -vy * 0.5 + (Math.random()-0.5)*25,
+
+                life: 1.0,
+
+                color: color
+
+            });
+
+        }
+
+    }
+
+
+
+    function drawEffects() {
+
+        skidMarks.forEach(mark => {
+
+            ctx.save();
+
+            ctx.globalAlpha = mark.life;
+
+            ctx.fillStyle = '#000';
+
+            ctx.beginPath();
+
+            ctx.arc(mark.x, mark.y, BALL_RADIUS * 1.0, 0, Math.PI*2); // 바퀴 자국 더 크게
+
+            ctx.fill();
+
+            mark.life -= 0.012; // 더 오래 남음
+
+            ctx.restore();
+
+        });
+
+        skidMarks = skidMarks.filter(m => m.life > 0);
+
+
+
+        particles.forEach(p => {
+
+            ctx.save();
+
+            ctx.globalAlpha = p.life;
+
+            ctx.fillStyle = p.color;
+
+            ctx.beginPath();
+
+            ctx.arc(p.x, p.y, p.life * 10, 0, Math.PI*2); // 불꽃 크기 대폭 증가
+
+            ctx.fill();
+
+            p.x += p.vx; p.y += p.vy;
+
+            p.life -= 0.04;
+
+            ctx.restore();
+
+        });
+
+        particles = particles.filter(p => p.life > 0);
+
+    }
+
+
+
+    // --- 큐대 얼굴 & 혀 그리기 + 눈 애니메이션 ---
+
+    function drawFaceCue() {
+
+        let myBall = balls.find(b => b.type === (turn === 1 ? 'white' : 'yellow'));
+
+        if (!myBall) return;
+
+        const faceWidth = 100;
+
+        const MAX_TONGUE = 90;
+
+        let faceX = myBall.x;
+
+        let faceY = myBall.y - faceWidth * 0.38;
+
+        let powerRatio = 0;
+
+        ctx.save();
+
+        if (state === 'AIMING') {
+
+            powerRatio = Math.min(aimData.power / MAX_POWER, 1);
+
+            let mx = aimData.mouseX;
+
+            let my = aimData.mouseY;
+
+            let dx = mx - faceX;
+
+            let dy = my - faceY;
+
+            let tAngle = Math.atan2(dy, dx);
+
+            let tongueLen = powerRatio * MAX_TONGUE;
+
+            let mouthX = faceX + Math.cos(tAngle) * faceWidth * 0.35;
+
+            let mouthY = faceY + Math.sin(tAngle) * faceWidth * 0.35;
+
+            let tipX = mouthX + Math.cos(tAngle) * tongueLen;
+
+            let tipY = mouthY + Math.sin(tAngle) * tongueLen;
+
+            let droop = tongueLen * 0.14;
+
+            let perpX = Math.cos(tAngle + Math.PI/2);
+
+            let perpY = Math.sin(tAngle + Math.PI/2);
+
+            let cpX = (mouthX + tipX) / 2 + perpX * droop;
+
+            let cpY = (mouthY + tipY) / 2 + perpY * droop;
+
+            let baseW = 16;
+
+            // 혀 몸통: 뿌리 두껍고 끝으로 갈수록 얇아지는 filled path
+            ctx.beginPath();
+
+            ctx.moveTo(mouthX - perpX * baseW/2, mouthY - perpY * baseW/2);
+
+            ctx.quadraticCurveTo(cpX - perpX * baseW/4, cpY - perpY * baseW/4, tipX, tipY);
+
+            ctx.quadraticCurveTo(cpX + perpX * baseW/4, cpY + perpY * baseW/4, mouthX + perpX * baseW/2, mouthY + perpY * baseW/2);
+
+            ctx.closePath();
+
+            ctx.fillStyle = '#ff9ff3';
+
+            ctx.fill();
+
+            // 가운데 홈 선
+            ctx.beginPath();
+
+            ctx.moveTo(mouthX, mouthY);
+
+            ctx.quadraticCurveTo(cpX, cpY, tipX, tipY);
+
+            ctx.strokeStyle = '#e84393';
+
+            ctx.lineWidth = 2;
+
+            ctx.lineCap = 'round';
+
+            ctx.stroke();
+
+        }
+
+        // 얼굴: 치는 방향으로 기울임
+        ctx.translate(faceX, faceY);
+
+        if (state === 'AIMING') {
+            // aimData.angle = 마우스→공 방향 = 실제 공이 날아가는 방향
+            ctx.rotate(Math.PI / 2 - aimData.angle);
+        }
+
+        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+
+        ctx.shadowBlur = 12;
+
+        ctx.shadowOffsetY = 8;
+
+        if (customFaceImg.complete && customFaceImg.naturalWidth > 0) {
+
+            ctx.imageSmoothingEnabled = true;
+
+            let imgRatio = customFaceImg.width / customFaceImg.height;
+
+            let drawH = faceWidth / imgRatio;
+
+            ctx.drawImage(customFaceImg, -faceWidth/2, -drawH/2, faceWidth, drawH);
+
+            if (state === 'AIMING') {
+
+                ctx.shadowColor = 'transparent';
+
+                ctx.shadowBlur = 0;
+
+                ctx.shadowOffsetY = 0;
+
+                let leftEyeX  = -faceWidth * 0.18;
+
+                let rightEyeX =  faceWidth * 0.10;
+
+                let eyeBaseY  = -drawH * 0.13;
+
+                let eyeW = faceWidth * 0.10;
+
+                let eyeH = faceWidth * 0.06;
+
+                let pupilR = eyeH * 0.75;
+
+                let shiftIn   = powerRatio * eyeW * 0.85;
+
+                let shiftDown = powerRatio * eyeH * 2.2;
+
+                // 왼쪽 눈: 흰자 클립 → 동공 그리기
+                ctx.save();
+
+                ctx.beginPath();
+
+                ctx.ellipse(leftEyeX, eyeBaseY, eyeW, eyeH, 0, 0, Math.PI*2);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.88)';
+
+                ctx.fill();
+
+                ctx.clip();
+
+                ctx.fillStyle = '#0c0500';
+
+                ctx.beginPath();
+
+                ctx.arc(leftEyeX + shiftIn, eyeBaseY + shiftDown, pupilR, 0, Math.PI*2);
+
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+
+                ctx.beginPath();
+
+                ctx.arc(leftEyeX + shiftIn - pupilR*0.3, eyeBaseY + shiftDown - pupilR*0.3, pupilR*0.28, 0, Math.PI*2);
+
+                ctx.fill();
+
+                ctx.restore();
+
+                // 오른쪽 눈: 흰자 클립 → 동공 그리기
+                ctx.save();
+
+                ctx.beginPath();
+
+                ctx.ellipse(rightEyeX, eyeBaseY, eyeW, eyeH, 0, 0, Math.PI*2);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.88)';
+
+                ctx.fill();
+
+                ctx.clip();
+
+                ctx.fillStyle = '#0c0500';
+
+                ctx.beginPath();
+
+                ctx.arc(rightEyeX - shiftIn, eyeBaseY + shiftDown, pupilR, 0, Math.PI*2);
+
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+
+                ctx.beginPath();
+
+                ctx.arc(rightEyeX - shiftIn - pupilR*0.3, eyeBaseY + shiftDown - pupilR*0.3, pupilR*0.28, 0, Math.PI*2);
+
+                ctx.fill();
+
+                ctx.restore();
+
+            }
+
+        }
+
+        ctx.restore();
+
+    }
+
+
+
+    function updatePhysics() {
+
+        let isMoving = false;
+
+
+
+        for (let i = 0; i < balls.length; i++) {
+
+            let b = balls[i];
+
+            
+
+            if (Math.abs(b.vx) > 0.05 || Math.abs(b.vy) > 0.05 || b.z > 0 || Math.abs(b.vz) > 0.1) {
+
+                isMoving = true;
+
+                
+
+                if (b.z > 0 || b.vz !== 0) {
+
+                    if (b.vz > 0) b.wasLobbed = true; // 공중 표시
+
+                    b.vz -= GRAVITY;
+
+                    b.z += b.vz;
+
+                    
+
+                    if (b.z < 0) {
+
+                        b.z = 0;
+
+                        b.vz = -b.vz * BOUNCE;
+
+                        if (Math.abs(b.vz) < 1) b.vz = 0;
+
+                        checkTearCollision(b);
+
+                    }
+
+                }
+
+
+
+                let prevX = b.x;
+
+                let prevY = b.y;
+
+                b.x += b.vx;
+
+                b.y += b.vy;
+
+
+
+                if (b.isMagicActive) {
+
+                    if (b.spinType === 1) { 
+
+                        spawnParticles(b.x, b.y, b.vx, b.vy, '#e74c3c');
+
+                        spawnParticles(b.x, b.y, b.vx, b.vy, '#f1c40f');
+
+                    } else if (b.spinType === -1) { 
+
+                        skidMarks.push({x: prevX, y: prevY, life: 1.0});
+
+                        spawnParticles(b.x, b.y, b.vx, b.vy, '#0984e3');
+
+                    }
+
+                }
+
+
+
+                let currentFriction = b.z > 0 ? 0.995 : FRICTION;
+
+                b.vx *= currentFriction;
+
+                b.vy *= currentFriction;
+
+
+
+                if (Math.abs(b.vx) < 0.1 && Math.abs(b.vy) < 0.1) {
+
+                    b.isMagicActive = false;
+
+                }
+
+
+
+                if (b.z === 0) checkTearCollision(b);
+
+
+
+                if (b.x < b.radius) { b.x = b.radius; b.vx *= -BOUNCE; b.isMagicActive = false; }
+
+                if (b.x > canvas.width - b.radius) { b.x = canvas.width - b.radius; b.vx *= -BOUNCE; b.isMagicActive = false; }
+
+                if (b.y < b.radius) { b.y = b.radius; b.vy *= -BOUNCE; b.isMagicActive = false; }
+
+                if (b.y > canvas.height - b.radius) { b.y = canvas.height - b.radius; b.vy *= -BOUNCE; b.isMagicActive = false; }
+
+
+
+                if (b.z < b.radius * 2) {
+
+                    for (let j = i + 1; j < balls.length; j++) {
+
+                        let b2 = balls[j];
+
+                        if (b2.z < b2.radius * 2) {
+
+                            checkBallCollision(b, b2);
+
+                        }
+
+                    }
+
+                }
+
+            } else {
+
+                b.vx = 0; b.vy = 0;
+
+            }
+
+        }
+
+
+
+        // 초크 자석 효과: 모든 공을 큐볼 쪽으로 끌어당김
+        if (chalkActive && state === 'ROLLING') {
+
+            let cue = balls.find(b => b.type === (turn === 1 ? 'white' : 'yellow'));
+
+            if (cue) {
+
+                balls.forEach(other => {
+
+                    if (other === cue) return;
+
+                    let dx = cue.x - other.x;
+
+                    let dy = cue.y - other.y;
+
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+
+                    if (dist > 1 && dist < 280) {
+
+                        let f = 0.45 * (1 - dist/280);
+
+                        other.vx += dx / dist * f;
+
+                        other.vy += dy / dist * f;
+
+                    }
+
+                });
+
+            }
+
+        }
+
+        // 같은 그룹 분열공 사이 인력 + 근접 합침
+        for (let i = 0; i < balls.length; i++) {
+            if (!balls[i].isSplit || ballsToRemove.includes(balls[i])) continue;
+            for (let j = i + 1; j < balls.length; j++) {
+                if (!balls[j].isSplit || ballsToRemove.includes(balls[j])) continue;
+                if (balls[i].splitGroup !== balls[j].splitGroup) continue;
+                let dx = balls[j].x - balls[i].x;
+                let dy = balls[j].y - balls[i].y;
+                let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                let mergeRange = balls[i].radius + balls[j].radius + 10;
+                if (!balls[i].canMerge || !balls[j].canMerge) continue;
+                if (dist < mergeRange) {
+                    scheduleMerge(balls[i], balls[j]);
+                } else if (dist < 300) {
+                    let f = 0.25 * (1 - dist / 300);
+                    balls[i].vx += dx / dist * f;
+                    balls[i].vy += dy / dist * f;
+                    balls[j].vx -= dx / dist * f;
+                    balls[j].vy -= dy / dist * f;
+                }
+            }
+        }
+
+        // ballsToRemove / ballsToAdd 처리
+        if (ballsToRemove.length > 0) {
+
+            balls = balls.filter(b => !ballsToRemove.includes(b));
+
+            ballsToRemove = [];
+
+        }
+
+        if (ballsToAdd.length > 0) {
+
+            balls.push(...ballsToAdd);
+
+            ballsToAdd = [];
+
+        }
+
+        if (state === 'ROLLING' && !isMoving) {
+
+            endTurn();
+
+        }
+
+    }
+
+
+
+    function checkTearCollision(ball) {
+
+        if (ballsToRemove.includes(ball)) return;
+
+        for (let tear of tears) {
+
+            let dx = ball.x - tear.x;
+
+            let dy = ball.y - tear.y;
+
+            let dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < tear.radius) {
+
+                ballsToRemove.push(ball);
+
+                pendingRespawn.push({ color: ball.color, type: ball.type, radius: ball.radius });
+
+                scores[turn] = Math.max(0, scores[turn] - 1);
+
+                animateScore(turn);
+
+                updateUI();
+
+                return;
+
+            }
+
+        }
+
+    }
+
+
+
+    function checkBallCollision(b1, b2) {
+
+        let dx = b2.x - b1.x;
+
+        let dy = b2.y - b1.y;
+
+        let dist = Math.sqrt(dx * dx + dy * dy);
+
+
+
+        if (dist < b1.radius + b2.radius) {
+
+            let overlap = (b1.radius + b2.radius) - dist + 0.1; 
+
+            let nx = dx / dist;
+
+            let ny = dy / dist;
+
+            b1.x -= nx * overlap / 2;
+
+            b1.y -= ny * overlap / 2;
+
+            b2.x += nx * overlap / 2;
+
+            b2.y += ny * overlap / 2;
+
+
+
+            let tx = -ny; let ty = nx;
+
+            
+
+            let dpTan1 = b1.vx * tx + b1.vy * ty;
+
+            let dpTan2 = b2.vx * tx + b2.vy * ty;
+
+
+
+            let dpNorm1 = b1.vx * nx + b1.vy * ny;
+
+            let dpNorm2 = b2.vx * nx + b2.vy * ny;
+
+            
+
+            let m1 = dpNorm2; let m2 = dpNorm1;
+
+            
+
+            b1.vx = tx * dpTan1 + nx * m1;
+
+            b1.vy = ty * dpTan1 + ny * m1;
+
+            b2.vx = tx * dpTan2 + nx * m2;
+
+            b2.vy = ty * dpTan2 + ny * m2;
+
+
+
+            // 일반 공 충돌 소리 재생
+
+            playHitSound();
+
+
+
+            applyCrazySpin(b1, b2);
+
+            applyCrazySpin(b2, b1);
+
+
+
+            let myColor = turn === 1 ? 'white' : 'yellow';
+
+            // 분열된 작은공은 점수 판정 제외 (그룹당 1개로만 카운트)
+            if (b1.type === myColor && b2.type === 'red' && !b2.isSplit) hitTargets.add(b2);
+
+            if (b2.type === myColor && b1.type === 'red' && !b1.isSplit) hitTargets.add(b1);
+
+            // 로빙샷 산란: 빨간공만 산란 (흰공·노란공 제외)
+            if (b1.wasLobbed && b2.type === 'red' && b2.radius > 7) {
+
+                scheduleSplit(b2, b1); b1.wasLobbed = false;
+
+            } else if (b2.wasLobbed && b1.type === 'red' && b1.radius > 7) {
+
+                scheduleSplit(b1, b2); b2.wasLobbed = false;
+
+            }
+
+            // 산란된 공끼리 충돌 → 합침 (다음 턴부터만)
+            if (b1.isSplit && b2.isSplit && b1.splitGroup === b2.splitGroup && b1.canMerge && b2.canMerge) {
+
+                scheduleMerge(b1, b2);
+
+            }
+
+            // 큰 빨간공 + 작은 분열공 충돌 → 작은공 흡수
+            if (b1.isSplit && !b2.isSplit && b2.type === 'red') {
+
+                absorbSplitBall(b1);
+
+            } else if (b2.isSplit && !b1.isSplit && b1.type === 'red') {
+
+                absorbSplitBall(b2);
+
+            }
+
+        }
+
+    }
+
+    function scheduleSplit(target, lobber) {
+
+        if (ballsToRemove.includes(target)) return;
+
+        ballsToRemove.push(target);
+
+        let n = Math.floor(Math.random()*4)+2; // 2~5
+
+        let childRadius = Math.max(6, target.radius * 0.55); // 부모 크기의 55%
+
+        splitGroupCounter++;
+
+        let gid = splitGroupCounter;
+
+        for (let i=0; i<n; i++) {
+
+            let ang = (i/n)*Math.PI*2 + Math.random()*0.3;
+
+            let sb = new Ball(
+
+                target.x + Math.cos(ang)*(target.radius + childRadius),
+
+                target.y + Math.sin(ang)*(target.radius + childRadius),
+
+                target.color, target.type
+
+            );
+
+            sb.radius = childRadius;
+
+            sb.isSplit = true;
+
+            sb.splitGroup = gid;
+
+            sb.splitTotal = n;
+
+            sb.parentRadius = target.radius; // 합칠 때 복원 크기
+
+            sb.canMerge = false; // 이번 턴은 합치기 금지
+
+            sb.vx = Math.cos(ang)*4 + lobber.vx*0.3;
+
+            sb.vy = Math.sin(ang)*4 + lobber.vy*0.3;
+
+            ballsToAdd.push(sb);
+
+        }
+
+        shakeAmount = 15;
+
+        spawnParticles(target.x, target.y, 0, 0, target.color);
+
+    }
+
+    function absorbSplitBall(splitBall) {
+
+        if (ballsToRemove.includes(splitBall)) return;
+
+        ballsToRemove.push(splitBall);
+
+        spawnParticles(splitBall.x, splitBall.y, 0, 0, splitBall.color);
+
+    }
+
+    function scheduleMerge(b1, b2) {
+
+        if (ballsToRemove.includes(b1) || ballsToRemove.includes(b2)) return;
+
+        // 같은 그룹 공 전부 한 번에 합치기
+        let groupBalls = balls.filter(b => b.isSplit && b.splitGroup === b1.splitGroup && !ballsToRemove.includes(b));
+
+        groupBalls.forEach(b => ballsToRemove.push(b));
+
+        let cx  = groupBalls.reduce((s,b) => s+b.x,  0) / groupBalls.length;
+        let cy  = groupBalls.reduce((s,b) => s+b.y,  0) / groupBalls.length;
+        let cvx = groupBalls.reduce((s,b) => s+b.vx, 0) / groupBalls.length;
+        let cvy = groupBalls.reduce((s,b) => s+b.vy, 0) / groupBalls.length;
+
+        let merged = new Ball(cx, cy, b1.color, b1.type);
+        merged.radius = b1.parentRadius || BALL_RADIUS * 3;
+        merged.vx = cvx;
+        merged.vy = cvy;
+        ballsToAdd.push(merged);
+
+        shakeAmount = 12;
+        spawnParticles(cx, cy, 0, 0, b1.color);
+
+    }
+
+
+
+    function applyCrazySpin(myBall, targetBall) {
+
+        if (!myBall.hasCollided && myBall.spinType !== 0) {
+
+            myBall.hasCollided = true; 
+
+            myBall.isMagicActive = true; 
+
+            
+
+            // 마구 발동 시 강력한 화면 흔들림 및 찢어지는 효과음!
+
+            shakeAmount = 30; 
+
+            playMagicSound(myBall.spinType);
+
+
+
+            if (myBall.spinType === -1) {
+
+                let dx = myBall.x - targetBall.x;
+
+                let dy = myBall.y - targetBall.y;
+
+                let angle = Math.atan2(dy, dx);
+
+                let pullPower = 60; // 효과 대폭 상승! (기존 25)
+
+                myBall.vx = Math.cos(angle) * pullPower;
+
+                myBall.vy = Math.sin(angle) * pullPower;
+
+            } else if (myBall.spinType === 1) {
+
+                let dx = targetBall.x - myBall.x;
+
+                let dy = targetBall.y - myBall.y;
+
+                let angle = Math.atan2(dy, dx);
+
+                let pushPower = 60; // 효과 대폭 상승!
+
+                myBall.vx = Math.cos(angle) * pushPower;
+
+                myBall.vy = Math.sin(angle) * pushPower;
+
+            }
+
+        }
+
+    }
+
+
+
+    function endTurn() {
+
+        chalkTurnsLeft--;
+
+        if (chalkTurnsLeft <= 0) { chalkAvailable = true; chalkTurnsLeft = 3; }
+
+        updateChalkUI();
+
+        if (hitTargets.size >= 2) {
+
+            scores[turn] = Math.max(0, scores[turn] - 1);
+
+            animateScore(turn);
+
+            if (scores[turn] <= 0) {
+
+                state = 'WAITING';
+
+                setTimeout(() => showWin(turn), 300);
+
+                return;
+
+            }
+
+        } else {
+
+            turn = turn === 1 ? 2 : 1;
+
+        }
+
+        hitTargets.clear();
+
+        balls.forEach(b => {
+
+            b.hasCollided = false;
+
+            b.spinType = 0;
+
+            b.isMagicActive = false;
+
+            if (b.isSplit) b.canMerge = true;
+
+        });
+
+        // 구멍에 빠진 공 랜덤 위치로 복귀
+        pendingRespawn.forEach(info => {
+
+            let b = new Ball(
+                Math.random() * (canvas.width - 100) + 50,
+                Math.random() * (canvas.height - 100) + 50,
+                info.color, info.type
+            );
+
+            b.radius = info.radius;
+
+            balls.push(b);
+
+        });
+
+        pendingRespawn = [];
+
+        state = 'WAITING';
+
+        updateUI();
+
+    }
+
+    function animateScore(t) {
+
+        let el = document.getElementById('score' + t);
+
+        el.classList.remove('score-anim');
+
+        void el.offsetWidth; // reflow
+
+        el.classList.add('score-anim');
+
+        el.addEventListener('animationend', () => el.classList.remove('score-anim'), {once: true});
+
+    }
+
+    function showWin(t) {
+
+        let msg = document.getElementById('message-overlay');
+
+        msg.innerText = 'P' + t + ' 승리! 🎱';
+
+        msg.style.opacity = 1;
+
+        msg.style.fontSize = '60px';
+
+        state = 'WAITING';
+
+    }
+
+
+
+    function updateUI() {
+
+        document.getElementById('score1').innerText = `P1(흰): ${scores[1]}/${startScores[1]}`;
+
+        document.getElementById('score2').innerText = `P2(노): ${scores[2]}/${startScores[2]}`;
+
+        
+
+        let p1el = document.getElementById('score1');
+
+        let p2el = document.getElementById('score2');
+
+        p1el.classList.remove('active-turn');
+
+        p2el.classList.remove('active-turn');
+
+        
+
+        if(turn === 1) {
+
+            p1el.classList.add('active-turn');
+
+            document.getElementById('turn-msg').innerText = "Player 1 (흰공) 턴!";
+
+            document.getElementById('turn-msg').style.color = "#fff";
+
+        } else {
+
+            p2el.classList.add('active-turn');
+
+            document.getElementById('turn-msg').innerText = "Player 2 (노란공) 턴!";
+
+            document.getElementById('turn-msg').style.color = "#f1c40f";
+
+        }
+
+    }
+
+
+
+    function draw() {
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        
+
+        // 화면 흔들림(Screen Shake) 렌더링 적용
+
+        ctx.save();
+
+        if (shakeAmount > 0) {
+
+            ctx.translate((Math.random() - 0.5) * shakeAmount, (Math.random() - 0.5) * shakeAmount);
+
+            shakeAmount *= 0.85; // 흔들림이 점차 잦아들도록
+
+            if (shakeAmount < 0.5) shakeAmount = 0;
+
+        }
+
+
+
+        drawTears();
+
+        drawEffects(); 
+
+        
+
+        let sortedBalls = [...balls].sort((a,b) => a.z - b.z);
+
+        sortedBalls.forEach(ball => ball.draw());
+
+
+
+        if (state === 'WAITING' || state === 'AIMING') {
+
+            drawFaceCue();
+
+        }
+
+
+
+        ctx.restore(); // 화면 흔들림 복구
+
+
+
+        updatePhysics();
+
+        requestAnimationFrame(draw);
+
+    }
+
+
+
+    function getCanvasPos(e) {
+
+        let rect = canvas.getBoundingClientRect();
+
+        const border = 25;
+
+        let scaleX = canvas.width / (rect.width - border * 2);
+
+        let scaleY = canvas.height / (rect.height - border * 2);
+
+        let x = (e.clientX - rect.left - border) * scaleX;
+
+        let y = (e.clientY - rect.top - border) * scaleY;
+
+        return {x, y};
+
+    }
+
+
+
+    // 마우스를 눌러 에이밍 시작
+
+    canvas.addEventListener('mousedown', (e) => {
+
+        // 브라우저 사운드 정책 상 첫 클릭 시 오디오 엔진 활성화
+
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+
+
+
+        if (state !== 'WAITING') return;
+
+        
+
+        let pos = getCanvasPos(e);
+
+        let myBall = balls.find(b => b.type === (turn === 1 ? 'white' : 'yellow'));
+
+        
+
+        // 캔버스 어디서나 클릭하면 에이밍 시작
+        state = 'AIMING';
+
+        aimData.isAiming = true;
+
+        aimData.power = 0;
+
+        aimData.mouseX = pos.x;
+
+        aimData.mouseY = pos.y;
+
+    });
+
+
+
+    window.addEventListener('mousemove', (e) => {
+
+        if (!aimData.isAiming) return;
+
+        
+
+        let pos = getCanvasPos(e);
+
+        let myBall = balls.find(b => b.type === (turn === 1 ? 'white' : 'yellow'));
+
+        
+
+        aimData.mouseX = pos.x;
+
+        aimData.mouseY = pos.y;
+
+
+
+        // 에이밍 각도는 "마우스 위치"에서 "내 공"을 바라보는 방향입니다.
+
+        // 당긴 방향으로 공이 날아가는 새총 방식!
+
+        let dx = myBall.x - pos.x;
+
+        let dy = myBall.y - pos.y;
+
+        
+
+        aimData.angle = Math.atan2(dy, dx);
+
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        
+
+        aimData.power = Math.min(dist * 0.08, MAX_POWER);
+
+    });
+
+
+
+    window.addEventListener('mouseup', (e) => {
+
+        if (!aimData.isAiming) return;
+
+        
+
+        let myBall = balls.find(b => b.type === (turn === 1 ? 'white' : 'yellow'));
+
+        
+
+        if (aimData.power < 1) {
+
+            aimData.isAiming = false;
+
+            state = 'WAITING';
+
+            return;
+
+        }
+
+
+
+        let shootAngle = aimData.angle;
+
+        let zRad = zAngle * (Math.PI / 180);
+
+        let xyPower = aimData.power * Math.cos(zRad);
+
+        let zPower = aimData.power * Math.sin(zRad);
+
+        
+
+        myBall.vx = Math.cos(shootAngle) * xyPower;
+
+        myBall.vy = Math.sin(shootAngle) * xyPower;
+
+        myBall.vz = Math.max(zPower * 0.8, 0); 
+
+        
+
+        myBall.spinType = selectedSpin;
+
+        myBall.hasCollided = false;
+
+
+
+        if (zAngle > 40 && aimData.power > 20) {
+
+            tears.push({x: myBall.x, y: myBall.y, radius: aimData.power});
+
+            showTearMessage();
+
+        }
+
+
+
+        aimData.isAiming = false;
+
+        state = 'ROLLING';
+
+        // 초크 활성 시 5초 후 자동 해제
+        if (chalkActive) {
+
+            setTimeout(() => { chalkActive = false; updateChalkUI(); }, 5000);
+
+        }
+
+    });
+
+
+
+    function showTearMessage() {
+
+        let msg = document.getElementById('message-overlay');
+
+        msg.style.opacity = 1;
+
+        setTimeout(() => msg.style.opacity = 0, 1500);
+
+    }
+
+
+
+    // 시작 모달 처리
+    function updateChalkUI() {
+
+        let btn = document.getElementById('chalk-btn');
+
+        if (chalkActive) {
+
+            btn.textContent = '초크 적용 중 🧲'; btn.className='chalked'; btn.disabled=true;
+
+        } else if (chalkAvailable) {
+
+            btn.textContent = '초크 바르기 🎱 (준비됨!)'; btn.className='available'; btn.disabled=false;
+
+        } else {
+
+            btn.textContent = `초크 잠금 🔒 (${chalkTurnsLeft}턴 후 충전)`; btn.className=''; btn.disabled=true;
+
+        }
+
+    }
+
+    document.getElementById('chalk-btn').addEventListener('click', () => {
+
+        if (!chalkAvailable || state !== 'WAITING') return;
+
+        chalkActive = true;
+
+        chalkAvailable = false;
+
+        updateChalkUI();
+
+    });
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+
+        let p1 = Math.max(1, parseInt(document.getElementById('p1-start').value) || 30);
+
+        let p2 = Math.max(1, parseInt(document.getElementById('p2-start').value) || 20);
+
+        scores = {1: p1, 2: p2};
+
+        startScores = {1: p1, 2: p2};
+
+        document.getElementById('start-modal').style.display = 'none';
+
+        initGame();
+
+        updateUI();
+
+    });
+
+    requestAnimationFrame(draw);
+
+
+
+</script>
+
+</body>
+
+</html>
